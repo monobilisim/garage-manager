@@ -35,18 +35,18 @@ type Limits struct {
 
 // API configures the read-only JSON API ("garage-manager serve").
 type API struct {
-	Listen      string `yaml:"listen"`
-	TokenFile   string `yaml:"tokenFile,omitempty"`
-	AllowRemote bool   `yaml:"allowRemote"`
+	Listen          string   `yaml:"listen"`
+	TokenFile       string   `yaml:"tokenFile,omitempty"`
+	AllowedNetworks []string `yaml:"allowedNetworks,omitempty"`
 }
 
-// APIToken returns the API bearer token from GARAGE_MANAGER_API_TOKEN or api.tokenFile.
+// APIToken returns the API bearer token from GARAGE_MANAGER_API_TOKEN or api.tokenFile, or "" when neither is set.
 func (c *Config) APIToken() (string, error) {
 	if v := os.Getenv("GARAGE_MANAGER_API_TOKEN"); v != "" {
 		return v, nil
 	}
 	if c.API.TokenFile == "" {
-		return "", errors.New("no API token: set GARAGE_MANAGER_API_TOKEN or api.tokenFile")
+		return "", nil
 	}
 	b, err := os.ReadFile(c.API.TokenFile)
 	return strings.TrimSpace(string(b)), err

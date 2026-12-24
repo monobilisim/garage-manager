@@ -17,37 +17,59 @@ import (
 )
 
 type Options struct {
-	Listen      string
-	Token       string
-	AllowRemote bool
+	Listen string
+	// Token, when set, is required as a bearer token.
+	Token string
+	// AllowedNetworks, when set, limits clients to these networks (CIDR).
+	AllowedNetworks []string
 }
 
-// Check validates the options before the server starts.
+// Check validates the options before the server starts. The API needs a token, an
+// allowed network list, or both; a non-loopback address without allowed networks needs a token.
 func (o Options) Check() error {
-	if len(o.Token) < 32 {
+	if o.Token != "" && len(o.Token) < 32 {
 		return errors.New("api token must be at least 32 characters (e.g. openssl rand -hex 32)")
+	}
+	if _, err := parseNetworks(o.AllowedNetworks); err != nil {
+		return err
+	}
+	if o.Token == "" && len(o.AllowedNetworks) == 0 {
+		return errors.New("set an api token, api.allowedNetworks, or both")
 	}
 	host, _, err := net.SplitHostPort(o.Listen)
 	if err != nil {
 		return fmt.Errorf("invalid listen address %q: %w", o.Listen, err)
 	}
-	if ip := net.ParseIP(host); !o.AllowRemote && (ip == nil || !ip.IsLoopback()) && host != "localhost" {
-		return fmt.Errorf("listen address %s is not loopback; put a TLS proxy in front or set api.allowRemote", o.Listen)
+	if ip := net.ParseIP(host); (ip == nil || !ip.IsLoopback()) && host != "localhost" && len(o.AllowedNetworks) == 0 {
+		return fmt.Errorf("listen address %s is not loopback; set api.allowedNetworks", o.Listen)
 	}
 	return nil
 }
 
-// Handler returns the HTTP routes. Every route except /healthz needs the bearer token.
-func Handler(svc *service.Service, token string) http.Handler {
+func parseNetworks(cidrs []string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, c := range cidrs {
+		_, n, err := net.ParseCIDR(c)
+		if err != nil {
+			return nil, fmt.Errorf("invalid network %q in api.allowedNetworks", c)
+		}
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// Handler returns the HTTP routes. With a token every route except /healthz needs it;
+// with allowed networks every route refuses other client addresses.
+func Handler(svc *service.Service, o Options) http.Handler {
 	h := &handler{svc: svc}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	auth := func(f http.HandlerFunc) http.HandlerFunc {
-		want := []byte("Bearer " + token)
+		want := []byte("Bearer " + o.Token)
 		return func(w http.ResponseWriter, r *http.Request) {
-			if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
+			if o.Token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
 				writeError(w, http.StatusUnauthorized, errors.New("missing or invalid bearer token"))
 				return
 			}
@@ -60,14 +82,26 @@ func Handler(svc *service.Service, token string) http.Handler {
 	mux.HandleFunc("GET /v1/keys/{id}", auth(h.key))
 	mux.HandleFunc("GET /v1/cluster", auth(h.cluster))
 	mux.HandleFunc("GET /v1/audit", auth(h.audit))
-	return mux
+	nets, _ := parseNetworks(o.AllowedNetworks)
+	if len(nets) == 0 {
+		return mux
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		ip := net.ParseIP(host)
+		if ip == nil || !slices.ContainsFunc(nets, func(n *net.IPNet) bool { return n.Contains(ip) }) {
+			writeError(w, http.StatusForbidden, fmt.Errorf("client %s is not in api.allowedNetworks", host))
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func Serve(svc *service.Service, o Options) error {
 	if err := o.Check(); err != nil {
 		return err
 	}
-	srv := &http.Server{Addr: o.Listen, Handler: Handler(svc, o.Token), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: o.Listen, Handler: Handler(svc, o), ReadHeaderTimeout: 10 * time.Second}
 	return srv.ListenAndServe()
 }
 

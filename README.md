@@ -67,7 +67,7 @@ limits:
 | `GARAGE_ADMIN_ENDPOINT` | Admin API URL, overrides `endpoint` |
 | `GARAGE_ADMIN_TOKEN` | Admin token, overrides `token` / `tokenFile` |
 | `GARAGE_MANAGER_CONFIG` | Config file path |
-| `GARAGE_MANAGER_API_TOKEN` | Bearer token for `serve` |
+| `GARAGE_MANAGER_API_TOKEN` | Bearer token required by `serve` (optional) |
 
 Sizes accept binary units (`500GiB`, `1T`) and decimal units (`500GB`). Output always uses binary units.
 
@@ -125,16 +125,21 @@ garage-manager api GetBucketInfo -p globalAlias=acme-prod-media
 
 ### JSON API
 
-`garage-manager serve` serves the same data as read-only JSON over HTTP, for dashboards and reports. It never changes anything in Garage and never returns secret keys.
+`garage-manager serve` serves the same data as read-only JSON over HTTP, for dashboards, reports or a quick look from a browser. It never changes anything in Garage and never returns secret keys.
+
+Access is limited by client network, by a bearer token, or by both:
 
 ```yaml
 api:
-  listen: "127.0.0.1:8080"     # loopback only unless allowRemote is true
-  tokenFile: "/etc/garage-manager-api.token"
-  allowRemote: false
+  listen: "10.0.0.5:8080"            # default 127.0.0.1:8080
+  allowedNetworks: ["10.0.0.0/8"]    # only these clients; required for a non-loopback address
+  tokenFile: "/etc/garage-manager-api.token"   # optional: also require "Authorization: Bearer <token>"
 ```
 
-The bearer token comes from `GARAGE_MANAGER_API_TOKEN` or `api.tokenFile` and must be at least 32 characters (`openssl rand -hex 32`). The API is plain HTTP: put a TLS reverse proxy in front for remote access. A systemd unit is in [`garage-manager-api.service`](garage-manager-api.service).
+* **Internal network only**: set `listen` to an internal address and `allowedNetworks` to your internal ranges. Open `http://10.0.0.5:8080/v1/buckets` in a browser.
+* **Token**: set `tokenFile` (or `GARAGE_MANAGER_API_TOKEN`, at least 32 characters, `openssl rand -hex 32`). With only a token, the API listens on loopback; put a TLS reverse proxy in front for remote access.
+
+The API is plain HTTP. A systemd unit is in [`garage-manager-api.service`](garage-manager-api.service).
 
 | Method | Path | Description |
 |--------|------|-------------|

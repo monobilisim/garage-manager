@@ -17,7 +17,7 @@ func (a *app) serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			o := api.Options{Listen: a.cfg.API.Listen, Token: token, AllowRemote: a.cfg.API.AllowRemote}
+			o := api.Options{Listen: a.cfg.API.Listen, Token: token, AllowedNetworks: a.cfg.API.AllowedNetworks}
 			if listen != "" {
 				o.Listen = listen
 			}
