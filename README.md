@@ -18,7 +18,7 @@ Tested with Garage v2.6.0.
 * **Keys**: create, import, rename, expiration, bucket create permission, per-bucket read/write/owner permissions, delete.
 * **Provision**: bucket + key with the same name + read/write access, credentials printed once.
 * **Limits**: required quota, min/max quota, default quota, customer prefixes and a name pattern, warning thresholds. Editable in the TUI settings tab.
-* **Audit**: buckets without quota or near their quota, keys that can create buckets, expiring keys, full-scope admin tokens, nodes down or without a role, staged layout changes, block errors. Exit code 1 for warnings, 2 for critical findings.
+* **Audit**: buckets without quota or near their quota, keys that can create buckets, expiring keys and admin tokens, full-scope admin tokens, nodes down or without a role, staged layout changes, block errors. Exit code 1 for warnings, 2 for critical findings.
 * **Cluster**: health, nodes, statistics, layout, admin tokens.
 * **Any Admin API endpoint**: `garage-manager api <Endpoint>` for layout changes, workers, blocks, repair and snapshots.
 * **JSON API**: `garage-manager serve` for dashboards and reports (read-only).
@@ -81,7 +81,7 @@ Run without arguments:
 garage-manager
 ```
 
-Tabs: Buckets, Keys, Cluster, Audit, Settings. Press `?` in the TUI for all keys.
+Tabs: Buckets, Keys, Tokens, Cluster, Audit, Settings. Press `?` in the TUI for all keys.
 
 ### CLI
 
@@ -140,6 +140,8 @@ api:
 * **Token**: set `tokenFile` (or `GARAGE_MANAGER_API_TOKEN`, at least 32 characters, `openssl rand -hex 32`). With only a token, the API listens on loopback; put a TLS reverse proxy in front for remote access.
 
 The API is plain HTTP. A systemd unit is in [`garage-manager-api.service`](garage-manager-api.service).
+
+The API only reads, so it can use its own read-only admin token while the CLI on the same host uses a token that can write. Put `GARAGE_ADMIN_TOKEN=<read-only token>` in `/etc/default/garage-manager` (mode 0600); the unit loads it and it overrides `tokenFile`.
 
 | Method | Path | Description |
 |--------|------|-------------|
