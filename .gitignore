@@ -1,0 +1,7 @@
+/garage-manager
+*.test
+*.out
+dist/
+.env
+.vscode/
+.idea/

@@ -1,0 +1,29 @@
+# garage-manager configuration
+# Copy to ~/.config/garage-manager/config.yaml or /etc/garage-manager.yaml, or pass --config.
+
+# Garage Admin API (v2) of any node
+endpoint: "http://127.0.0.1:3903"
+# Admin token: prefer tokenFile or the GARAGE_ADMIN_TOKEN environment variable
+tokenFile: "/etc/garage-manager.token"
+
+# Shown with new credentials
+s3Endpoint: "https://s3.example.com"
+region: "garage"
+
+limits:
+  quota:
+    required: true        # refuse buckets without a size quota
+    min: 1GiB
+    max: 10TiB
+    default: ""           # used when --quota is not given; empty means --quota is required
+    maxObjects: 0         # default object quota, 0 = none
+  naming:
+    customers:            # bucket names must start with "<customer>-"
+      - acme
+    pattern: '^[a-z0-9][a-z0-9-]{2,62}$'
+    enforce: error        # error | warn
+  warnings:
+    usageWarnPercent: 80
+    usageCritPercent: 95
+    keyExpiryDays: 14
+    unfinishedUploads: 10GiB
