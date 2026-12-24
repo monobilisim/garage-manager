@@ -21,6 +21,7 @@ Tested with Garage v2.6.0.
 * **Audit**: buckets without quota or near their quota, keys that can create buckets, expiring keys, full-scope admin tokens, nodes down or without a role, staged layout changes, block errors. Exit code 1 for warnings, 2 for critical findings.
 * **Cluster**: health, nodes, statistics, layout, admin tokens.
 * **Any Admin API endpoint**: `garage-manager api <Endpoint>` for layout changes, workers, blocks, repair and snapshots.
+* **JSON API**: `garage-manager serve` for dashboards and reports (read-only).
 * **TUI** for interactive work, **CLI** with `--json` and `--dry-run` for scripts.
 
 ## Installation
@@ -66,6 +67,7 @@ limits:
 | `GARAGE_ADMIN_ENDPOINT` | Admin API URL, overrides `endpoint` |
 | `GARAGE_ADMIN_TOKEN` | Admin token, overrides `token` / `tokenFile` |
 | `GARAGE_MANAGER_CONFIG` | Config file path |
+| `GARAGE_MANAGER_API_TOKEN` | Bearer token for `serve` |
 
 Sizes accept binary units (`500GiB`, `1T`) and decimal units (`500GB`). Output always uses binary units.
 
@@ -120,6 +122,56 @@ garage-manager api GetClusterLayout
 garage-manager api LaunchRepairOperation -d '{"repairType":"tables"}'
 garage-manager api GetBucketInfo -p globalAlias=acme-prod-media
 ```
+
+### JSON API
+
+`garage-manager serve` serves the same data as read-only JSON over HTTP, for dashboards and reports. It never changes anything in Garage and never returns secret keys.
+
+```yaml
+api:
+  listen: "127.0.0.1:8080"     # loopback only unless allowRemote is true
+  tokenFile: "/etc/garage-manager-api.token"
+  allowRemote: false
+```
+
+The bearer token comes from `GARAGE_MANAGER_API_TOKEN` or `api.tokenFile` and must be at least 32 characters (`openssl rand -hex 32`). The API is plain HTTP: put a TLS reverse proxy in front for remote access. A systemd unit is in [`garage-manager-api.service`](garage-manager-api.service).
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/healthz` | Health check (no auth) |
+| GET | `/v1/buckets` | Buckets with usage and quota. Filters: `?customer=acme`, `?website=true`, `?noquota=true` |
+| GET | `/v1/buckets/{name}` | One bucket |
+| GET | `/v1/keys` | Keys (no secrets) |
+| GET | `/v1/keys/{id}` | One key with its buckets and permissions (no secret) |
+| GET | `/v1/cluster` | Health, layout version and nodes |
+| GET | `/v1/audit` | Audit findings |
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8080/v1/buckets?customer=acme'
+```
+
+```json
+[
+  {
+    "name": "acme-prod-media",
+    "id": "f750f676a90b...",
+    "aliases": ["acme-prod-media"],
+    "created": "2026-12-24T08:05:42.458Z",
+    "bytes": 340000000,
+    "objects": 1,
+    "quotaBytes": 1099511627776,
+    "quotaObjects": null,
+    "usagePercent": 0,
+    "website": false,
+    "unfinishedUploads": 0,
+    "unfinishedMultipartBytes": 0,
+    "customer": "acme",
+    "keys": [{"accessKeyId": "GK5c27...", "name": "acme-prod-media", "permissions": {"read": true, "write": true, "owner": false}}]
+  }
+]
+```
+
+Sizes are bytes. `usagePercent` and `quotaBytes` are `null` for buckets without a size quota. `customer` is the configured customer prefix the name starts with, or empty.
 
 ### Public buckets
 

@@ -51,7 +51,7 @@ func Execute(version string) int {
 	pf.BoolVar(&a.dryRun, "dry-run", false, "validate and show what would change, change nothing")
 	pf.BoolVarP(&a.yes, "yes", "y", false, "do not ask for confirmation")
 
-	root.AddCommand(a.bucketCmd(), a.keyCmd(), a.provisionCmd(), a.clusterCmd(), a.tokenCmd(), a.auditCmd(), a.apiCmd(), a.configCmd())
+	root.AddCommand(a.bucketCmd(), a.keyCmd(), a.provisionCmd(), a.clusterCmd(), a.tokenCmd(), a.auditCmd(), a.apiCmd(), a.serveCmd(), a.configCmd())
 
 	if err := root.Execute(); err != nil {
 		var ee exitError

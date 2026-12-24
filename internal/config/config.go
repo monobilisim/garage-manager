@@ -20,6 +20,7 @@ type Config struct {
 	S3Endpoint string `yaml:"s3Endpoint"`
 	Region     string `yaml:"region"`
 	Limits     Limits `yaml:"limits"`
+	API        API    `yaml:"api"`
 
 	path string
 	// endpoint and token as read from the file, so Save does not write env overrides.
@@ -30,6 +31,25 @@ type Limits struct {
 	Quota    QuotaLimits   `yaml:"quota"`
 	Naming   NamingLimits  `yaml:"naming"`
 	Warnings WarningLimits `yaml:"warnings"`
+}
+
+// API configures the read-only JSON API ("garage-manager serve").
+type API struct {
+	Listen      string `yaml:"listen"`
+	TokenFile   string `yaml:"tokenFile,omitempty"`
+	AllowRemote bool   `yaml:"allowRemote"`
+}
+
+// APIToken returns the API bearer token from GARAGE_MANAGER_API_TOKEN or api.tokenFile.
+func (c *Config) APIToken() (string, error) {
+	if v := os.Getenv("GARAGE_MANAGER_API_TOKEN"); v != "" {
+		return v, nil
+	}
+	if c.API.TokenFile == "" {
+		return "", errors.New("no API token: set GARAGE_MANAGER_API_TOKEN or api.tokenFile")
+	}
+	b, err := os.ReadFile(c.API.TokenFile)
+	return strings.TrimSpace(string(b)), err
 }
 
 type QuotaLimits struct {
@@ -62,6 +82,7 @@ func Default() *Config {
 	return &Config{
 		Endpoint: "http://127.0.0.1:3903",
 		Region:   "garage",
+		API:      API{Listen: "127.0.0.1:8080"},
 		Limits: Limits{
 			Quota: QuotaLimits{Required: true, Min: 1 << 30, Max: 10 << 40},
 			Naming: NamingLimits{

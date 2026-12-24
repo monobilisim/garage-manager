@@ -21,6 +21,7 @@ archives:
     files:
       - src: garage-manager.example.yaml
         dst: config.yaml
+      - garage-manager-api.service
 
 checksum:
   name_template: 'checksums.txt'

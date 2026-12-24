@@ -1,0 +1,18 @@
+[Unit]
+Description=garage-manager JSON API
+After=network-online.target garage.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/garage-manager serve
+Restart=on-failure
+# Reads /etc/garage-manager.yaml and the token files (mode 0600, root)
+User=root
+EnvironmentFile=-/etc/default/garage-manager
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

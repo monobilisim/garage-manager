@@ -27,3 +27,9 @@ limits:
     usageCritPercent: 95
     keyExpiryDays: 14
     unfinishedUploads: 10GiB
+
+# Read-only JSON API ("garage-manager serve")
+api:
+  listen: "127.0.0.1:8080"
+  tokenFile: "/etc/garage-manager-api.token"
+  allowRemote: false
