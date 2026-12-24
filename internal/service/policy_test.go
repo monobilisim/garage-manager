@@ -7,14 +7,14 @@ import (
 )
 
 func TestCheckName(t *testing.T) {
-	l := config.NamingLimits{Customers: []string{"telligrup", "did"}, Pattern: `^[a-z0-9][a-z0-9-]{2,62}$`, Enforce: "error"}
-	if _, err := CheckName(l, "telligrup-stage-autogong"); err != nil {
+	l := config.NamingLimits{Customers: []string{"acme", "globex"}, Pattern: `^[a-z0-9][a-z0-9-]{2,62}$`, Enforce: "error"}
+	if _, err := CheckName(l, "acme-stage-web"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := CheckName(l, "autogong-stage"); err == nil {
 		t.Fatal("expected customer prefix error")
 	}
-	if _, err := CheckName(l, "Telligrup_X"); err == nil {
+	if _, err := CheckName(l, "Acme_X"); err == nil {
 		t.Fatal("expected pattern error")
 	}
 	l.Enforce = "warn"

@@ -80,10 +80,10 @@ func i64(n int64) *int64 { return &n }
 
 func fakeGarage(t *testing.T) *httptest.Server {
 	buckets := []garage.Bucket{
-		{ID: "b1", GlobalAliases: []string{"telligrup-prod-app"}, Bytes: 90 << 30, Objects: 1200, Quotas: garage.Quotas{MaxSize: i64(100 << 30)},
-			Keys: []garage.BucketKey{{AccessKeyID: "GK1", Name: "telligrup-prod-app", Permissions: garage.Perm{Read: true, Write: true}}}},
-		{ID: "b2", GlobalAliases: []string{"telligrup-stage-autogong"}, Bytes: 5 << 30, Objects: 10},
-		{ID: "b3", GlobalAliases: []string{"did-prod-site"}, Bytes: 1 << 30, Quotas: garage.Quotas{MaxSize: i64(50 << 30)}, WebsiteAccess: true},
+		{ID: "b1", GlobalAliases: []string{"acme-prod-app"}, Bytes: 90 << 30, Objects: 1200, Quotas: garage.Quotas{MaxSize: i64(100 << 30)},
+			Keys: []garage.BucketKey{{AccessKeyID: "GK1", Name: "acme-prod-app", Permissions: garage.Perm{Read: true, Write: true}}}},
+		{ID: "b2", GlobalAliases: []string{"acme-stage-web"}, Bytes: 5 << 30, Objects: 10},
+		{ID: "b3", GlobalAliases: []string{"globex-prod-site"}, Bytes: 1 << 30, Quotas: garage.Quotas{MaxSize: i64(50 << 30)}, WebsiteAccess: true},
 	}
 	h := http.NewServeMux()
 	reply := func(path string, v any) {
@@ -95,12 +95,12 @@ func fakeGarage(t *testing.T) *httptest.Server {
 	}
 	reply("ListBuckets", list)
 	reply("ListBucketsInfo", buckets)
-	reply("ListKeys", []garage.KeyListItem{{ID: "GK1", Name: "telligrup-prod-app"}, {ID: "GK2", Name: "legacy"}})
+	reply("ListKeys", []garage.KeyListItem{{ID: "GK1", Name: "acme-prod-app"}, {ID: "GK2", Name: "legacy"}})
 	h.HandleFunc("/v2/GetKeyInfo", func(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("search")
 		k := garage.Key{AccessKeyID: id, Name: id, Permissions: garage.KeyPerm{CreateBucket: id == "GK2"}}
 		if id == "GK1" {
-			k.Buckets = []garage.KeyBucket{{ID: "b1", GlobalAliases: []string{"telligrup-prod-app"}, Permissions: garage.Perm{Read: true, Write: true}}}
+			k.Buckets = []garage.KeyBucket{{ID: "b1", GlobalAliases: []string{"acme-prod-app"}, Permissions: garage.Perm{Read: true, Write: true}}}
 		}
 		_ = json.NewEncoder(w).Encode(k)
 	})
@@ -121,7 +121,7 @@ func newTestModel(t *testing.T, endpoint string, width int) *model {
 	cfg := config.Default()
 	cfg.Endpoint = endpoint
 	cfg.Token = "test"
-	cfg.Limits.Naming.Customers = []string{"telligrup", "did"}
+	cfg.Limits.Naming.Customers = []string{"acme", "globex"}
 	m := newModel(&service.Service{C: garage.New(endpoint, "test"), Cfg: cfg})
 	m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
 	drive(t, m, m.Init())
@@ -156,7 +156,7 @@ func TestBucketsScreen(t *testing.T) {
 				t.Errorf("width %d: missing %q in\n%s", width, want, plain)
 			}
 		}
-		if strings.Index(plain, "telligrup-stage-autogong") > strings.Index(plain, "did-prod-site") {
+		if strings.Index(plain, "acme-stage-web") > strings.Index(plain, "globex-prod-site") {
 			t.Errorf("bucket without quota must sort first:\n%s", plain)
 		}
 	}
@@ -190,14 +190,14 @@ func TestTabs(t *testing.T) {
 func TestNewBucketFormValidates(t *testing.T) {
 	srv := fakeGarage(t)
 	m := newTestModel(t, srv.URL, 80)
-	press(t, m, "n", "a", "c", "m", "e", "-", "x")
+	press(t, m, "n", "x", "y", "z", "-", "a")
 	p := ansi.Strip(m.View())
 	dump(t, "form-bad", m.View())
 	if !strings.Contains(p, "customer identifier") {
 		t.Errorf("expected naming error:\n%s", p)
 	}
 	press(t, m, "esc", "n")
-	for _, r := range "did-prod-new" {
+	for _, r := range "globex-prod-new" {
 		press(t, m, string(r))
 	}
 	press(t, m, "tab")
@@ -210,10 +210,10 @@ func TestNewBucketFormValidates(t *testing.T) {
 		t.Errorf("expected a valid form:\n%s", p)
 	}
 	press(t, m, "esc", "/")
-	for _, r := range "did" {
+	for _, r := range "globex" {
 		press(t, m, string(r))
 	}
-	if p := ansi.Strip(m.View()); strings.Contains(p, "autogong") || !strings.Contains(p, "did-prod-site") {
+	if p := ansi.Strip(m.View()); strings.Contains(p, "acme-stage") || !strings.Contains(p, "globex-prod-site") {
 		t.Errorf("filter:\n%s", p)
 	}
 }

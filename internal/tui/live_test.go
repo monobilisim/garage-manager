@@ -41,7 +41,7 @@ func TestLiveFlow(t *testing.T) {
 		dump(t, "live-"+name, v)
 		return ansi.Strip(v)
 	}
-	const name = "did-test-tui"
+	const name = "globex-test-tui"
 	press(t, m, "n")
 	typ(name)
 	press(t, m, "tab")
