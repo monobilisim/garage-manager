@@ -103,6 +103,12 @@ func (s *Service) Audit(ctx context.Context) ([]Finding, error) {
 	if tokens, err := s.C.ListAdminTokens(ctx); err == nil {
 		current, _ := s.C.CurrentAdminToken(ctx)
 		for _, t := range tokens {
+			switch {
+			case t.Expired:
+				add(Crit, "token", t.Name, "expired")
+			case t.Expiration != nil && t.Expiration.Before(soon):
+				add(Warn, "token", t.Name, "expires %s", t.Expiration.Format("2006-01-02"))
+			}
 			if current != nil && t.Name == current.Name && ptrEq(t.ID, current.ID) {
 				continue
 			}

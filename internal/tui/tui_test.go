@@ -112,6 +112,14 @@ func fakeGarage(t *testing.T) *httptest.Server {
 	}})
 	reply("GetClusterLayout", map[string]any{"version": 7, "stagedRoleChanges": []any{map[string]any{"id": "x"}}})
 	reply("GetClusterStatistics", map[string]any{"freeform": ""})
+	soon := time.Now().AddDate(0, 0, 3)
+	later := time.Now().AddDate(1, 0, 0)
+	t1, t2 := "t1", "t2"
+	reply("ListAdminTokens", []garage.AdminToken{
+		{ID: &t1, Name: "ops-rw", Expiration: &soon, Scope: []string{"ListBuckets", "CreateBucket"}},
+		{ID: &t2, Name: "test", Expiration: &later, Scope: []string{"ListBuckets"}},
+	})
+	reply("GetCurrentAdminTokenInfo", garage.AdminToken{ID: &t2, Name: "test"})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	return srv
@@ -165,7 +173,7 @@ func TestBucketsScreen(t *testing.T) {
 func TestTabs(t *testing.T) {
 	srv := fakeGarage(t)
 	m := newTestModel(t, srv.URL, 80)
-	for _, tab := range []string{"2", "3", "4", "5"} {
+	for _, tab := range []string{"2", "3", "4", "5", "6"} {
 		press(t, m, tab)
 		v := m.View()
 		dump(t, "tab"+tab, v)
@@ -175,8 +183,12 @@ func TestTabs(t *testing.T) {
 	if p := ansi.Strip(m.View()); !strings.Contains(p, "yes") || !strings.Contains(p, "never") {
 		t.Errorf("keys tab should flag create-bucket keys:\n%s", p)
 	}
-	press(t, m, "4")
-	if p := ansi.Strip(m.View()); !strings.Contains(p, "no size quota") {
+	press(t, m, "3")
+	if p := ansi.Strip(m.View()); !strings.Contains(p, "ops-rw") || !strings.Contains(p, "(this)") {
+		t.Errorf("tokens tab should list admin tokens:\n%s", p)
+	}
+	press(t, m, "5")
+	if p := ansi.Strip(m.View()); !strings.Contains(p, "no size quota") || !strings.Contains(p, "expires") {
 		t.Errorf("audit should list the unlimited bucket:\n%s", p)
 	}
 	press(t, m, "1", "enter")

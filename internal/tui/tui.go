@@ -30,12 +30,13 @@ func Run(svc *service.Service) error {
 const (
 	tabBuckets = iota
 	tabKeys
+	tabTokens
 	tabCluster
 	tabAudit
 	tabSettings
 )
 
-var tabNames = []string{"Buckets", "Keys", "Cluster", "Audit", "Settings"}
+var tabNames = []string{"Buckets", "Keys", "Tokens", "Cluster", "Audit", "Settings"}
 
 type model struct {
 	svc           *service.Service
@@ -50,6 +51,7 @@ type model struct {
 
 	buckets bucketsTab
 	keys    keysTab
+	tokens  tokensTab
 	cluster clusterTab
 	audit   auditTab
 	setting settingsTab
@@ -65,8 +67,8 @@ func newModel(svc *service.Service) *model {
 }
 
 func (m *model) Init() tea.Cmd {
-	m.buckets.loading, m.keys.loading, m.cluster.loading = true, true, true
-	return tea.Batch(m.loadBuckets(), m.loadKeys(), m.loadCluster())
+	m.buckets.loading, m.keys.loading, m.tokens.loading, m.cluster.loading = true, true, true, true
+	return tea.Batch(m.loadBuckets(), m.loadKeys(), m.loadTokens(), m.loadCluster())
 }
 
 // opError names the Admin API call that failed, so missing scopes are clear.
@@ -97,6 +99,9 @@ func (m *model) describe(err error) string {
 	var ne net.Error
 	switch {
 	case errors.As(err, &api) && (api.Status == 401 || api.Status == 403):
+		if oe.op == "" {
+			op = api.Op
+		}
 		return fmt.Sprintf("the admin token may not call %s (HTTP %d). Add it to the token scope. %s", op, api.Status, api.Message)
 	case errors.As(err, &ue):
 		return fmt.Sprintf("cannot reach %s: %v. Press r to retry.", m.svc.Cfg.Endpoint, ue.Err)
@@ -131,6 +136,9 @@ func (m *model) reload(tab int) tea.Cmd {
 	case tabKeys:
 		m.keys.loading = true
 		return m.loadKeys()
+	case tabTokens:
+		m.tokens.loading = true
+		return m.loadTokens()
 	case tabCluster:
 		m.cluster.loading = true
 		return m.loadCluster()
@@ -150,6 +158,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.buckets.handle(m, msg)
 	case keyListMsg, keyInfoMsg:
 		return m, m.keys.handle(m, msg)
+	case tokensMsg:
+		m.tokens.handle(msg)
+		return m, nil
 	case clusterMsg:
 		m.cluster.handle(msg)
 		return m, nil
@@ -237,7 +248,7 @@ func (m *model) key(msg tea.KeyMsg) tea.Cmd {
 	switch k {
 	case "q":
 		return tea.Quit
-	case "1", "2", "3", "4", "5":
+	case "1", "2", "3", "4", "5", "6":
 		return m.switchTab(int(k[0] - '1'))
 	case "tab":
 		return m.switchTab((m.tab + 1) % len(tabNames))
@@ -269,6 +280,8 @@ func (m *model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.buckets.key(m, msg)
 	case tabKeys:
 		return m.keys.key(m, msg)
+	case tabTokens:
+		return m.tokens.key(m, msg)
 	case tabCluster:
 		return m.cluster.key(m, msg)
 	case tabAudit:
@@ -294,6 +307,7 @@ func (m *model) switchTab(t int) tea.Cmd {
 func (m *model) resetCursor() {
 	m.buckets.list = list{}
 	m.keys.list = list{}
+	m.tokens.list = list{}
 	m.cluster.list = list{}
 	m.audit.list = list{}
 }
@@ -327,6 +341,8 @@ func (m *model) View() string {
 			body = m.buckets.view(m, w, bodyH)
 		case tabKeys:
 			body = m.keys.view(m, w, bodyH)
+		case tabTokens:
+			body = m.tokens.view(m, w, bodyH)
 		case tabCluster:
 			body = m.cluster.view(m, w, bodyH)
 		case tabAudit:
@@ -410,7 +426,7 @@ func (m *model) footerView() string {
 			hints = m.buckets.hints()
 		case tabKeys:
 			hints = m.keys.hints()
-		case tabCluster:
+		case tabTokens, tabCluster:
 			hints = "↑↓ move"
 		case tabAudit:
 			hints = "↑↓ move"
@@ -449,7 +465,7 @@ func copyToClipboard(s string) {
 }
 
 const helpText = `Global
-  1-5, tab        switch tab
+  1-6, tab        switch tab
   /               filter the current list (esc clears)
   r               refresh
   ?               this help
@@ -469,6 +485,9 @@ Keys
   a               allow or deny on a bucket
   x               set expiration
   d               delete (type the name to confirm)
+
+Tokens
+  admin tokens, expiring first (create and delete: garage-manager token)
 
 Settings
   enter           edit the selected limit
