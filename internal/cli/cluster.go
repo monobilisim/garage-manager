@@ -181,6 +181,11 @@ func (a *app) apiCmd() *cobra.Command {
 				fmt.Printf("would call %s %s %s\n", args[0], q.Encode(), body)
 				return nil
 			}
+			if b != nil {
+				if err := a.confirm(fmt.Sprintf("POST %s %s %s changes the cluster.", args[0], q.Encode(), body)); err != nil {
+					return err
+				}
+			}
 			return a.rawCall(args[0], q, b)
 		}}
 	c.Flags().StringArrayVarP(&params, "param", "p", nil, "query parameter key=value (repeatable)")

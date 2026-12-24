@@ -183,6 +183,11 @@ func (a *app) bucketCmd() *cobra.Command {
 			return err
 		}
 		wa := &garage.WebsiteAccessUpdate{Enabled: args[1] == "on"}
+		if wa.Enabled && !b.WebsiteAccess {
+			if err := a.confirm(fmt.Sprintf("Objects in %s become publicly readable on the web endpoint.", b.Name())); err != nil {
+				return err
+			}
+		}
 		if wa.Enabled {
 			wa.IndexDocument = &index
 			if errDoc != "" {

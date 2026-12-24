@@ -141,6 +141,9 @@ func (a *app) keyCmd() *cobra.Command {
 			if allow {
 				return a.svc.C.AllowBucketKey(ctx(), b.ID, k.AccessKeyID, p)
 			}
+			if err := a.confirm(fmt.Sprintf("Revoke %s from key %s on %s? Applications using this key may stop working.", p, k.Name, b.Name())); err != nil {
+				return err
+			}
 			return a.svc.C.DenyBucketKey(ctx(), b.ID, k.AccessKeyID, p)
 		}}
 		cmd.Flags().StringVar(&perm, "perm", "rw", "permissions: r, w, o")
