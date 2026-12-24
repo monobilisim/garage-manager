@@ -25,6 +25,7 @@ func New(endpoint, token string) *Client {
 
 // APIError is a non-2xx answer from Garage.
 type APIError struct {
+	Op      string `json:"-"`
 	Status  int
 	Code    string `json:"code"`
 	Message string `json:"message"`
@@ -72,7 +73,7 @@ func (c *Client) Call(ctx context.Context, op string, query url.Values, body, ou
 		return err
 	}
 	if resp.StatusCode >= 300 {
-		e := &APIError{Status: resp.StatusCode}
+		e := &APIError{Op: op, Status: resp.StatusCode}
 		_ = json.Unmarshal(data, e)
 		return e
 	}
